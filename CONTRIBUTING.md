@@ -26,6 +26,7 @@ npm run test:visual     # pixel tests on WebGL2 and WebGPU (several minutes)
 | `test/docs.mjs` | Runs every JavaScript example in the documentation |
 | `test/fuzz.mjs` | Wrong arguments and damaged files; repeat a failure with `node test/fuzz.mjs <seed>` |
 | `scripts/release-check.mjs` | All checks of [RELEASING.md](RELEASING.md) that a program can do |
+| `agent-benchmark/` | 30 tasks for AI agents; `npm run verify` there checks the grader |
 | `test/demo.mjs` | Opens `demo.html` over HTTP, as on GitHub Pages |
 | `test/visual.mjs` | 2D compared with Canvas2D, 3D compared with computed values, on both backends |
 

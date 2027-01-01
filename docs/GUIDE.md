@@ -152,7 +152,7 @@ clip(() => circle(100, 100, 150));     // what follows only shows inside the cir
 fill('tomato');
 rect(0, 0, 200, 160);
 pop();                                 // the clip ends with pop()
-filter('blur', 6);                     // process everything drawn so far
+filter('blur', 6);                     // process everything drawn so far; an edge fades over about 2.5 x 6 pixels
 ```
 
 Filters: `blur`, `bloom`, `gray`, `invert`, `threshold`, `posterize`, `brightness`, `contrast`, `saturate`, `grain`, `vignette`, `pixelate`, or your own [shader](#custom-shaders). To process a single layer, call it on a `createGraphics()` buffer.
@@ -191,7 +191,7 @@ Grafika.sketch({
 
 ## 6. 3D
 
-Pass `'3d'` as the third argument of `createCanvas`. The origin is in the **center** of the canvas, Y points **up**, and units are still pixels.
+Pass `'3d'` as the third argument of `createCanvas`. The origin is in the **center** of the canvas, Y points **up**, and units are pixels at `z = 0` with the default camera (see [Camera](#camera)).
 
 ```js
 Grafika.sketch({
@@ -249,7 +249,11 @@ Everything casts shadows except `plane()` and `disc()`, which are usually floors
 
 ### Camera
 
-`camera(ex, ey, ez, cx, cy, cz)` sets the eye and the target, `perspective(fov)` and `ortho()` the projection. `orbitControl()` starts from the `camera()` you set in `setup()`.
+`camera(ex, ey, ez, cx, cy, cz)` sets the eye and the target, `perspective(fov)` and `ortho()` the projection.
+
+The default camera has a field of view of 60 degrees and stands at `(0, 0, height / 2 / tan(30°))`, which is about `0.866 * height` (346 for a canvas 400 high). From there, one unit at `z = 0` is exactly one pixel. Closer objects look larger, and moving the camera away makes everything smaller: at twice the distance, half the size. `ortho()` without arguments shows exactly the canvas size, `-width / 2` to `width / 2` and `-height / 2` to `height / 2`, so one unit is one pixel at every depth.
+
+`orbitControl()` starts from the `camera()` you set in `setup()`.
 
 ### Materials and atmosphere
 
@@ -438,6 +442,7 @@ textFont('Georgia');          // any CSS font, including loaded web fonts
 textStyle('bold');            // 'normal' | 'bold' | 'italic' | 'bolditalic'
 textSize(32);
 textAlign(CENTER, CENTER);    // LEFT|CENTER|RIGHT, TOP|CENTER|BOTTOM|BASELINE
+                              // CENTER uses the line height of the font; capitals alone sit slightly off center
 text('Hello, grafika!', width / 2, height / 2);
 ```
 

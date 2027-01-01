@@ -111,6 +111,7 @@ const page3 = async () => {
     ['no fog nearby', g => { g.fog('#336699', 5000, 9000); g.plane(150, 150); }, [[100, 100, W]]],
     ['line3D keeps its width, hidden by objects', g => { g.stroke(R); g.strokeWeight(6); g.line3D(-80, 0, 0, 80, 0, 0); g.fill(Gn); g.translate(0, 0, 30); g.box(30); }, [[40, 100, R], [40, 98, R], [40, 106, K], [100, 100, Gn]]],
     ['line crossing the near plane', g => { g.stroke(R); g.strokeWeight(6); g.line3D(0, -40, 5000, 0, 0, -10); }, [[100, 101, R], [40, 40, K]]],
+    ['ortho: no bright rim on the dark side', g => { g.ortho(); g.directionalLight(255, 255, 255, 1, 0, 0); g.sphere(80, 64); }, [[176, 100, K], [168, 62, K], [30, 100, null, 'terang']]],
     ['box wireframe: no diagonals', g => { g.camera(0, 0, 300); g.ortho(-100, 100, -100, 100); g.stroke(Gn); g.strokeWeight(4); g.wireframe(); g.box(100); }, [[50, 100, Gn], [100, 50, Gn], [100, 100, K], [75, 75, K]]],
     ['sprite & text3D face the camera', g => { g.camera(300, 0, 0); g.sprite(empat, 0, 0, 0, 100, 100); }, [[80, 80, R], [120, 80, Gn], [80, 120, B]]],
     ['spot light shadow', g => { atas(g); g.spotLight(255, 255, 255, 0, 200, 0, 0, -1, 0, .8, 0); g.shadows({ softness: 0 }); lantai(g); g.translate(0, 100, 0); g.box(20); },

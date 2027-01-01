@@ -59,6 +59,7 @@ const CHECKS = {
   'Text': ['2d', g => { flat(g); g.textSize(160); g.textStyle('bold'); g.textAlign('center', 'center'); g.text('\u25A0', 100, 100); }, [[100, 100, null]]],
   'Filter': ['2d', g => { flat(g); g.fill(200, 40, 40); g.rect(0, 0, 200, 200); g.filter('invert'); }, [[100, 100, [55, 215, 215]]]],
   '3D and light': ['3d', g => { flat(g); g.directionalLight(255, 255, 255, 0, 0, -1); g.fill('#ff8000'); g.box(100); }, [[100, 100, [255, 128, 0]], [10, 10, [0, 0, 0]]]],
+  'Parallel camera (ortho)': ['3d', g => { flat(g); g.ortho(); g.directionalLight(255, 255, 255, 1, 0, 0); g.sphere(80, 64); }, [[176, 100, [0, 0, 0]], [30, 100, null]]],
   'Shadows': ['3d', g => { flat(g); g.camera(0, 400, 0.001); g.ambientLight(51); g.directionalLight(204, 204, 204, 1, -1, 0); g.shadows(); g.push(); g.rotateX(-P / 2); g.plane(1000, 1000); g.pop(); g.translate(0, 80, 0); g.box(40); }, [[150, 100, [51, 51, 51]], [30, 100, null]]],
   'Environment and metal': ['3d', g => { flat(g); g.environment('studio', { background: false }); g.material({ metalness: 1, roughness: 0.1 }); g.sphere(80); }, [[100, 60, null], [5, 5, [0, 0, 0]]]],
   'Custom shader': ['3d', g => { flat(g); g.sh ||= g.createShader('uniform float k; void surface(inout Surface s) { s.color = vec3(0.0, k, 0.0); }'); g.shader(g.sh, { k: 1 }); g.box(100); }, [[100, 100, [0, 255, 0]]]]
@@ -178,6 +179,8 @@ async function main() {
     const row = $('checks').tBodies[0].insertRow(), o = result.checks[name] = {}; cell(row, name);
     for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available'); if (!backends.includes(b)) continue; await step('Checking ' + name.toLowerCase() + ', ' + label[b], 1); const r = o[b] = await check(name, b); td.textContent = r === true ? 'correct' : r; td.className = r === true ? 'ok' : 'bad'; }
   }
+  // The dark side of a sphere lit from the left: counts pixels at its edge that are wrongly bright (0 is perfect).
+  result.brightEdge = {}; for (const b of backends) try { const r = await Grafika.run({ setup() { this.createCanvas(200, 200, '3d'); }, draw() { flat(this); this.directionalLight(255, 255, 255, 1, 0, 0); this.sphere(60, 64); } }, { backend: b, pixels: false, pixelDensity: 1, parent: '#stage' }), c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'); x.drawImage(r.sketch.canvas, 0, 0, 200, 200); const d = x.getImageData(105, 0, 95, 200).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 20) n++; result.brightEdge[b] = n; r.sketch.remove(); } catch (e) { result.brightEdge[b] = String(e.message || e).slice(0, 100); }
   $('look').hidden = true; for (const c of [...$('lookAt').children]) c.remove();
   if (Object.values(result.checks).some(o => o.webgpu && o.webgpu !== true) || /[?&]diagnose/.test(location.search)) { await step('Looking for the cause in WebGPU', 0); result.diagnosis = await diagnose(); }
   for (const name of Object.keys(SPEED)) {

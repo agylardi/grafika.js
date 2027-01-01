@@ -1,6 +1,6 @@
 # grafika.js for agents
 
-A 2D/3D creative coding library in one file (`grafika.js`). The API resembles p5.js but is **not identical**. Never guess a method name: ask the CLI.
+A 2D/3D creative coding library in one file (`grafika.js`). The API resembles p5.js but is **not identical**. Never guess a method name: ask the CLI, or look in `grafika.d.ts` when you cannot run it.
 
 Commands below are written for a clone of this repository. With the npm package, replace `node grafika-agent.mjs` with `npx grafika-agent`.
 
@@ -42,7 +42,7 @@ Grafika.sketch({
 - `curveVertex()` needs at least 4 points; repeat the first and the last.
 - `blendMode()` persists: reset it with `blendMode('blend')`, or wrap it in `push()`/`pop()`.
 - Without `background()` in `draw()`, frames accumulate. That is a feature.
-- 2D: origin top left, y down. 3D: origin in the center, **y up**. 2D primitives do not work on a 3D canvas; draw into `createGraphics()`, then `texture()` + `plane()`.
+- 2D: origin top left, y down. 3D: origin in the center, **y up**; with the default camera (or `ortho()`), one unit at `z = 0` is one pixel. `camera(0, 0, z)` with a larger z than `0.866 * height` makes everything smaller. 2D primitives do not work on a 3D canvas; draw into `createGraphics()`, then `texture()` + `plane()`.
 - Lights and `shadows()` reset every frame: call them in `draw()`. Shadows come from the first `directionalLight`; `plane()` and `disc()` receive but do not cast them. Spot lights cast shadows; point lights need `shadows({ point: true })`.
 - Metal (`metalness: 1`) needs `environment()` or `hemisphereLight()`. `material()`, `environment()`, `fog()`, and `toneMapping()` persist, so once in `setup()` is enough; `material()` also follows `push()`/`pop()`.
 - HDR panoramas: `this.h = await this.loadHDR('x.hdr')` in `async setup()`, then `toneMapping('aces')` + `environment(this.h)`. Prefer `.hdr`; `.exr` must be scanline with RLE/ZIP/PIZ. `check` does not open the file (see `approximations`), so a broken file only shows up in `render`.

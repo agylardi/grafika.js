@@ -64,6 +64,7 @@ npx grafika-agent batch sketch.js --seeds 1..8 --vary palette=sunset,sea
 | [AGENTS.md](AGENTS.md) | Workflow, pitfalls, and diagnostic codes for AI agents |
 | [Examples](examples) | Nine complete sketches |
 | [Roadmap](docs/ROADMAP.md) | What comes next, up to 3.0 |
+| [Agent benchmark](agent-benchmark/README.md) | 30 drawing tasks for AI agents, with [results](agent-benchmark/RESULTS.md) for grafika.js, p5.js, and three.js |
 | [Changelog](CHANGELOG.md) | What changed, and which AI model wrote it |
 | [Releasing](RELEASING.md) | The fixed procedure for every release |
 | [Contributing](CONTRIBUTING.md) | How to work on the library |

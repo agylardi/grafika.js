@@ -1,0 +1,8 @@
+{
+  "name": "grafika-agent-benchmark",
+  "private": true,
+  "type": "module",
+  "description": "30 drawing tasks for AI agents, graded from the rendered picture, for grafika.js, p5.js, and three.js",
+  "scripts": { "verify": "node bench.mjs verify" },
+  "dependencies": { "p5": "1.11.13", "three": "0.170.0" }
+}

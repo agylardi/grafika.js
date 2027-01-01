@@ -4,6 +4,19 @@ This project follows [semantic versioning](https://semver.org). From 1.0 on, a s
 
 All versions are written by Claude, Anthropic's AI, directed by Agyl Ardi Rahmadi. *Model* names the one that wrote a version. Up to 0.11.0 the exact model was not recorded per version; those were written with Claude Opus 5.5 or newer.
 
+## 1.0.0 (2027-01-02)
+
+*Model: Claude Opus 5.6*
+
+The first stable release. From here on, a sketch written for 1.x keeps its picture in every later 1.x release.
+
+- New: an [agent benchmark](agent-benchmark/README.md) with 30 tasks, graded from the rendered picture, for grafika.js, p5.js, and three.js. In the first run, one Claude Sonnet agent per library solved all 30 tasks: grafika.js 29 at the first attempt, p5.js and three.js 30.
+- Fixed: with `ortho()`, smooth objects had a bright or wrongly colored rim, because the view direction was calculated as for a perspective camera. Looking at the pictures of the agent benchmark revealed it.
+- The documentation says where the default camera stands, what `ortho()` shows, how wide a blur is, and how text is centered: the points that confused the agent.
+- `benchmark.html` also checks `ortho()`.
+
+**Security.** Reviewed: the changes since rc.6. The agent benchmark runs code of agents in Chromium without network, and only serves the library, its own assets, and the sketch; paths are checked. It is not part of the npm package. No vulnerability found.
+
 ## 1.0.0-rc.6 (2027-01-02)
 
 *Model: Claude Opus 5.6*

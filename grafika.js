@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.6
+ * grafika.js v1.0.0
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -1444,7 +1444,7 @@ uniform int uDirSh; uniform float uPtSh[8];      // map layer: -1 no shadow, 0..
 uniform sampler2DArrayShadow uSMap; uniform mat4 uSMat[4]; uniform vec2 uSTex[4]; // 1/size, world texel (spot: per unit of distance)
 uniform sampler2DArrayShadow uPMap; uniform mat4 uPMat[6]; uniform vec2 uPTex;
 uniform vec4 uFog; uniform float uFogFar;        // color + near distance; far <= 0 = off
-uniform vec3 uEye;
+uniform vec4 uEye; // w = 1: ortho(), all view rays are parallel
 out vec4 fragColor;
 ${GLSL_COMMON}${_glslMaps(K)}${_glslRead(K)}
 // Tangent frame from screen derivatives: normal maps without a tangent attribute.
@@ -1493,7 +1493,7 @@ void main() {
   float cut = uMp[1].z;
   if (cut < 0.0) base.a = vCol.a; else if (base.a < max(cut, 0.004)) discard; // transparent parts do not hide objects behind them
   if (cut > 0.0) base.a = 1.0;
-  vec3 V = normalize(uEye - vPos), emt = ${K.has('emis') ? tx('emis', 'rgb') : 'vec3(1.0)'}, nIn = normalize(vN);
+  vec3 V = uEye.w > 0.5 ? vec3(uView[0][2], uView[1][2], uView[2][2]) : normalize(uEye.xyz - vPos), emt = ${K.has('emis') ? tx('emis', 'rgb') : 'vec3(1.0)'}, nIn = normalize(vN);
   float rough0 = vMat.z${K.has('rough') ? ' * ' + tx('rough', 'g') : ''}, metal0 = max(vMat.w, 0.0)${K.has('metal') ? ' * ' + tx('metal', 'b') : ''}, spk = ${K.has('spec') ? tx('spec', 'r') : '1.0'};
   ${surf ? `Surface s = Surface(base.rgb, base.a, vMat.w > -0.5 ? rough0 : 0.6, metal0, uEmis * emt, nIn, vPos, V, uvT(${K.n}, gUV));
   surface(s); base = clamp(vec4(s.color, s.alpha), 0.0, 1.0);
@@ -1566,7 +1566,7 @@ void main() {
     col += em;`}
   }
   col = tone(col);
-  if (uFogFar > 0.0) col = mix(col, uFog.rgb, smoothstep(uFog.w, uFogFar, length(uEye - vPos))); // after tone mapping: exactly the color that was written
+  if (uFogFar > 0.0) col = mix(col, uFog.rgb, smoothstep(uFog.w, uFogFar, length(uEye.xyz - vPos))); // after tone mapping: exactly the color that was written
   fragColor = vec4(col * base.a, base.a);
 }`;
 }
@@ -1679,7 +1679,7 @@ fn shadeCube(P : vec3f, N : vec3f, L : vec3f, dist : f32) -> f32 {
   let cut = D.mp[1].z;
   if (cut < 0.0) { base.a = i.col.a; } else if (base.a < max(cut, 0.004)) { discard; }
   if (cut > 0.0) { base.a = 1.0; }
-  let V = normalize(F.eye.xyz - i.p); let emt = ${K.has('emis') ? tx('emis', 'rgb') : 'vec3f(1.0)'}; var nIn = normalize(i.n);
+  let V = select(normalize(F.eye.xyz - i.p), vec3f(F.view[0].z, F.view[1].z, F.view[2].z), F.eye.w > 0.5); let emt = ${K.has('emis') ? tx('emis', 'rgb') : 'vec3f(1.0)'}; var nIn = normalize(i.n);
   var rough0 = i.mat.z${K.has('rough') ? ' * ' + tx('rough', 'g') : ''}; var metal0 = max(i.mat.w, 0.0)${K.has('metal') ? ' * ' + tx('metal', 'b') : ''}; let spk = ${K.has('spec') ? tx('spec', 'r') : '1.0'};
   ${hook ? `var s = Surface_(base.rgb, base.a, select(0.6, rough0, i.mat.w >= 0.0), metal0, D.emis.rgb * emt, nIn, i.p, V, uvT(${K.n}, gUV));
   ${hook}(&s); base = clamp(vec4f(s.color_, s.alpha_), vec4f(0.0), vec4f(1.0)); if (base.a < 0.004) { discard; }
@@ -2385,7 +2385,7 @@ class GLBackend {
     this._shared(p, S);
     gl.uniformMatrix4fv(u('uView'), false, view);
     gl.uniformMatrix4fv(u('uProj'), false, proj);
-    gl.uniform3fv(u('uEye'), eye);
+    gl.uniform4f(u('uEye'), eye[0], eye[1], eye[2], proj[15]); // proj[15]: 1 for ortho(), 0 for perspective()
     gl.uniform1i(u('uSMap'), 1); gl.uniform1i(u('uPMap'), 3);
     this._litOn = L.on || !!S.env; p._lit = null;
     gl.uniform1i(u('uNDir'), L.nDir); gl.uniform1i(u('uNPoint'), L.nPt);
@@ -3853,7 +3853,7 @@ Object.assign(GPUBackend.prototype, {
     // data frame
     const f = new Float32Array(480), put = (o, a) => { if (a) f.set(a, o); }, vv = M4.clone(cam.view); vv[12] = vv[13] = vv[14] = 0;
     put(0, cam.view); put(16, cam.proj); put(32, M4.invert(M4.mul(cam.proj, vv)));
-    put(48, cam.eye); put(52, [S.tone ? (S.tone.mode === 'linear' ? 2 : 1) : 0, S.tone ? S.tone.exposure : 1, hdr ? 1 : 0]); put(56, E ? [1, S.env.intensity, hdr ? hdr._levels.length + 0.5 : Math.log2(Math.max(E.w, E.h)), S.env.rot] : [0, 0, 0]);
+    put(48, [cam.eye[0], cam.eye[1], cam.eye[2], cam.proj[15]]); put(52, [S.tone ? (S.tone.mode === 'linear' ? 2 : 1) : 0, S.tone ? S.tone.exposure : 1, hdr ? 1 : 0]); put(56, E ? [1, S.env.intensity, hdr ? hdr._levels.length + 0.5 : Math.log2(Math.max(E.w, E.h)), S.env.rot] : [0, 0, 0]);
     put(60, map ? [map.strength, map.soft, map.dir] : [0, 0, -1]); put(64, L.ambient); put(68, L.sky); put(72, L.ground); put(76, [L.nDir, L.nPt, S.fog ? S.fog.far : 0]); if (S.fog) put(80, [...S.fog.color.slice(0, 3), S.fog.near]);
     for (let i = 0; i < L.nDir; i++) { put(84 + i * 4, L.dirDir.subarray(i * 3, i * 3 + 3)); put(100 + i * 4, L.dirCol.subarray(i * 3, i * 3 + 3)); }
     for (let i = 0; i < L.nPt; i++) { put(116 + i * 4, [...L.ptPos.subarray(i * 3, i * 3 + 3), L.ptIn[i]]); put(148 + i * 4, [...L.ptCol.subarray(i * 3, i * 3 + 3), map ? map.pt[i] : -1]); put(180 + i * 4, L.ptCone.subarray(i * 4, i * 4 + 4)); }
@@ -6593,7 +6593,7 @@ saveCanvas(filename?: string, opts?: { dpi?: number }) :: Alias of save().
 toSVG() => string :: The 2D canvas content as SVG text (vector). Needs the option { svg: true }.
 saveSVG(filename?: string) :: Download SVG. Needs the option { svg: true }.
 saveVideo(filename?: string, opts?: { seconds?: number; fps?: number; seed?: number; pixelDensity?: number; bitrate?: number; onProgress?: (p: number) => void }) => Promise<any> :: Record the sketch again from the first frame into a .webm, no dropped frames. Call it from keyPressed(), not draw().
-filter(type: 'blur' | 'bloom' | 'gray' | 'invert' | 'threshold' | 'posterize' | 'brightness' | 'contrast' | 'saturate' | 'grain' | 'vignette' | 'pixelate' | Shader, amount?: number | Uniforms) :: Process everything drawn so far, 2D or 3D; call it at the end of draw(). blur: pixels; pixelate: block size. Also takes your own shader: filter(sh, { uniform: value }).
+filter(type: 'blur' | 'bloom' | 'gray' | 'invert' | 'threshold' | 'posterize' | 'brightness' | 'contrast' | 'saturate' | 'grain' | 'vignette' | 'pixelate' | Shader, amount?: number | Uniforms) :: Process everything drawn so far, 2D or 3D; call it at the end of draw(). blur: standard deviation in pixels (an edge fades over about 2.5 times that); pixelate: block size. Also takes your own shader: filter(sh, { uniform: value }).
 toImage() => GrafikaImage :: Copy the canvas/buffer into a still image. For textures: const t = pg.toImage(); pg.remove(). Browsers allow about 16 active createGraphics().
 loadPixels() :: Fill this.pixels with RGBA 0-255 (top row first; row width = width * pixelDensity). Change it, then updatePixels().
 updatePixels() :: Write this.pixels back to the canvas.
@@ -6686,7 +6686,7 @@ loadFont(url: string) => Promise<Font> :: Load .ttf/.otf/.woff/.woff2; await it 
 textPoints(str: string, x: number, y: number, step?: number) => TextPoint[] :: Evenly spaced points (step px) on glyph outlines: { x, y, angle, contour }. For particles, lines, and patterns made from letters.
 textStyle(style?: 'normal' | 'bold' | 'italic' | 'bolditalic') => string | this :: Font style.
 textLeading(px?: number) => number | this :: Line spacing.
-textAlign(h: 'left' | 'center' | 'right', v?: 'top' | 'center' | 'bottom' | 'baseline') :: Alignment relative to (x, y).
+textAlign(h: 'left' | 'center' | 'right', v?: 'top' | 'center' | 'bottom' | 'baseline') :: Alignment relative to (x, y). Vertically, center uses the line height of the font, not the visible letters.
 textWidth(str: any) => number :: Width of the widest line.
 textAscent() => number :: Height above the baseline.
 textDescent() => number :: Depth below the baseline.
@@ -6731,8 +6731,8 @@ toneMapping(mode: 'none' | 'linear' | 'aces', exposure?: number) :: 'linear' = l
 noLights() :: Turn lights off (flat color).
 # camera
 camera(ex: number, ey: number, ez: number, cx?: number, cy?: number, cz?: number, ux?: number, uy?: number, uz?: number) :: Eye position, target, up vector.
-perspective(fov?: number, aspect?: number, near?: number, far?: number) :: Perspective projection.
-ortho(l?: number, r?: number, b?: number, t?: number, near?: number, far?: number) :: Orthographic projection.
+perspective(fov?: number, aspect?: number, near?: number, far?: number) :: Perspective projection. fov in radians, default PI / 3; the default camera stands at z = 0.866 * height, where one unit at z = 0 is one pixel.
+ortho(l?: number, r?: number, b?: number, t?: number, near?: number, far?: number) :: Orthographic projection. Without arguments: the canvas size, so one unit is one pixel.
 orbitControl(sensitivity?: number) :: Call it in draw(): drag to rotate, scroll to zoom. Starting position = camera(...) in setup().
 # math
 random(a?: number | any[], b?: number) => any :: random() 0..1, random(max), random(min, max), random(array).
@@ -7424,7 +7424,7 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.6';
+Grafika.version = '1.0.0';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
 Grafika._parsers = { gltf: _loadGLTF, font: async (b) => new Outline(await _unwoff(b)) }; // internal, for test/fuzz.mjs

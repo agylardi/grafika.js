@@ -9,13 +9,17 @@ Each major version starts only when its conditions are met. There are no dates. 
 | **2.x** | A new engine on WebGPU | Every research technique matches a reference image and runs on ordinary GPUs |
 | **3.0** | Based on graphics research | |
 
-## 1.0: still open before the final release
+## 1.0: done before the final release
 
 - [x] Verify Firefox on Windows with WebGL2
 - [x] Fix the black WebGPU pictures in Firefox on Windows with AMD
 - [x] Measure speed on real GPUs with `benchmark.html`
 - Safari stays unverified until someone with an Apple device runs `benchmark.html`
-- [ ] Agent benchmark: about 30 tasks, counting attempts until success, compared with p5.js and three.js
+- [x] Agent benchmark: 30 tasks, counting attempts until success, compared with p5.js and three.js ([results](../agent-benchmark/RESULTS.md))
+
+Known: with a software renderer, WebGPU can show a faint line of one pixel at the dark edge of a sphere. It does not appear on a Radeon R7 in Chrome 159 or Firefox 162; `benchmark.html` counts it as `brightEdge`.
+
+For a later 1.x: harder agent tasks, repeated runs, and smaller models, because the first 30 tasks were too easy to tell the libraries apart.
 
 ## 1.1: print and color
 

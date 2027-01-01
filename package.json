@@ -1,0 +1,36 @@
+{
+  "name": "grafika.js",
+  "version": "1.0.0-rc.1",
+  "description": "Creative coding for 2D and 3D on WebGL2 and WebGPU: as easy as p5.js, in one file, made for people and AI agents.",
+  "keywords": ["creative-coding", "generative-art", "webgl", "webgl2", "webgpu", "3d", "canvas", "p5js", "svg", "hdr"],
+  "license": "MIT",
+  "author": "Agyl Ardi Rahmadi",
+  "homepage": "https://github.com/agylardi/grafika.js#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/agylardi/grafika.js.git" },
+  "bugs": "https://github.com/agylardi/grafika.js/issues",
+  "main": "./grafika.js",
+  "module": "./dist/grafika.mjs",
+  "types": "./grafika.d.ts",
+  "unpkg": "./dist/grafika.min.js",
+  "jsdelivr": "./dist/grafika.min.js",
+  "exports": {
+    ".": {
+      "import": { "types": "./dist/grafika.d.mts", "default": "./dist/grafika.mjs" },
+      "require": { "types": "./grafika.d.ts", "default": "./grafika.js" }
+    },
+    "./grafika.js": "./grafika.js",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
+  "bin": { "grafika-agent": "grafika-agent.mjs" },
+  "files": ["grafika.js", "grafika.d.ts", "grafika-agent.mjs", "dist/grafika.mjs", "dist/grafika.min.js", "dist/grafika.d.mts", "AGENTS.md", "CHANGELOG.md", "docs/GUIDE.md"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node test/test.mjs && node test/docs.mjs && node scripts/build.mjs && node test/package.mjs",
+    "test:visual": "node test/visual.mjs",
+    "types": "node grafika-agent.mjs types > grafika.d.ts",
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "playwright": "^1.50.0" }
+}

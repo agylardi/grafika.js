@@ -1,0 +1,66 @@
+# Roadmap
+
+Each major version starts only when its conditions are met. There are no dates. API names in this file are proposals.
+
+| Version | Theme | Condition for moving on |
+|---|---|---|
+| **1.0** | Dependable: frozen API, npm package, tested browsers | Passes in Chromium, Firefox, and Safari; speed measured on real GPUs |
+| **1.x** | The missing essentials | Everything below is in, and agents succeed in fewer attempts than with 1.0 |
+| **2.x** | A new engine on WebGPU | Every research technique matches a reference image and runs on ordinary GPUs |
+| **3.0** | Based on graphics research | |
+
+## 1.0: still open before the final release
+
+- [ ] Verify Firefox and Safari, desktop and mobile
+- [ ] Measure speed on real GPUs with `benchmark.html`
+- [ ] Agent benchmark: about 30 tasks, counting attempts until success, compared with p5.js and three.js
+
+## 1.1: print and color
+
+- [ ] Tiled rendering, so print size is not limited by the GPU: `render a.js --size A1 --dpi 300`
+- [ ] OKLCH colors and palettes: `fill('oklch(0.7 0.15 40)')`, `palette('sunset', 5)`
+- [ ] More noise: `noise(x, y, { type: 'worley', octaves: 4 })`
+- [ ] `shearX()`, conic gradients, and multi-touch
+- [ ] For agents: a machine-readable `fix` in every error
+
+## 1.2: shapes and motion
+
+- [ ] Combine, subtract, and offset shapes; SVG import
+- [ ] Even point distributions and stippling
+- [ ] Named layers, easing, and seamless loops
+- [ ] For agents: reports per layer, and `diff a.js b.js`
+
+## 1.3: 3D looks
+
+- [ ] Ambient occlusion, depth of field, and post-process antialiasing
+- [ ] Clearcoat, sheen, iridescence, and glass that refracts other objects
+- [ ] `instances(mesh, data)`
+- [ ] For agents: `explain --at x,y`
+
+## 1.4: large scenes
+
+- [ ] Draco, Meshopt, and KTX2
+- [ ] GLB and STL export; boolean operations on solids
+- [ ] Culling, level of detail, and skinning on the GPU
+
+## 2.x: a new engine
+
+- [ ] WebGPU automatically when available, WebGL2 as the fallback
+- [ ] `compute()` and `particles()` for millions of points
+- [ ] Separate modules and official plugins; the 2D core below 60 KB gzipped
+- [ ] An MCP server and WebMCP support
+- [ ] Area lights, `renderFinal()` with path tracing, and WebXR
+
+## 3.0: research
+
+| Feature | Based on |
+|---|---|
+| `light2D()`: 2D pictures with bouncing light | [Holographic Radiance Cascades](https://arxiv.org/abs/2505.02041) |
+| `mix(a, b, 'pigment')`: colors that mix like paint | [Practical Pigment Mixing for Digital Painting](https://dcgi.fel.cvut.cz/?p=60821) |
+| `explore()`: search parameters from your ratings | [ParamExplorer](https://arxiv.org/abs/2512.16529) |
+| `fitCurves(img)`: a photo as vector strokes | [Bézier Splatting](https://arxiv.org/abs/2503.16424) |
+| `loadSplat(url)`: scanned places as material | KHR_gaussian_splatting, once it is ratified |
+
+## Not planned for the core
+
+Physics and game engines (as plugins), a visual editor, CMYK conversion, and WebGL1.

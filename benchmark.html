@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>grafika.js benchmark</title>
+<style>
+  :root { --paper: #191b26; --ink: #e9e4d6; --dim: #a5a2b3; --rule: #33364a; --accent: #ff7a4d; --good: #7fd6c2; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; padding: 32px 16px 64px; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font: 700 32px/1.2 ui-monospace, Consolas, monospace; letter-spacing: -0.02em; margin-bottom: 8px; }
+  p { color: var(--dim); max-width: 62ch; }
+  button { font: 600 16px/1 system-ui, sans-serif; border: 0; border-radius: 6px; padding: 14px 20px; background: var(--accent); color: #191b26; cursor: pointer; margin: 20px 10px 0 0; }
+  button.quiet { background: none; color: var(--ink); border: 1px solid var(--rule); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #now { margin: 20px 0 8px; min-height: 1.6em; color: var(--ink); }
+  progress { width: 100%; height: 8px; accent-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 14px; }
+  td.n { text-align: right; white-space: nowrap; } th.n { text-align: right; }
+  .ok { color: var(--good); } .bad { color: var(--accent); }
+  #stage { margin-top: 20px; line-height: 0; } #stage canvas { max-width: 100%; height: auto !important; border-radius: 6px; }
+  textarea { width: 100%; height: 160px; margin-top: 20px; background: #12131c; color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 10px; font: 12px/1.5 ui-monospace, Consolas, monospace; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>grafika.js benchmark</h1>
+  <p>Checks that this browser draws correctly, then measures how much it can draw at 30 frames per second. It takes one to three minutes. Keep this tab visible, and plug in a laptop. Nothing is sent anywhere.</p>
+  <button id="run" type="button">Run the test</button>
+  <p id="now" aria-live="polite"></p>
+  <progress id="bar" value="0" max="1" hidden></progress>
+  <div id="stage"></div>
+  <table id="checks" hidden><thead><tr><th>Correct picture</th><th>WebGL2</th><th>WebGPU</th></tr></thead><tbody></tbody></table>
+  <table id="speed" hidden><thead><tr><th>Objects per frame at 30 fps</th><th class="n">WebGL2</th><th class="n">WebGPU</th></tr></thead><tbody></tbody></table>
+  <div id="done" hidden>
+    <button id="copy" type="button">Copy the result</button>
+    <textarea id="out" readonly aria-label="Result as JSON"></textarea>
+  </div>
+</main>
+<script src="grafika.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise(f => setTimeout(f, ms)), P = Math.PI;
+
+/* ---------- correct pictures: known pixel values, 200 x 200 canvas ---------- */
+const flat = (g) => { g.background(0); g.noStroke(); g.fill(255); };
+const CHECKS = {
+  'Shapes and colors': ['2d', g => { flat(g); g.fill('tomato'); g.rect(50, 50, 100, 100); }, [[100, 100, [255, 99, 71]], [20, 20, [0, 0, 0]]]],
+  'Transparency': ['2d', g => { flat(g); g.fill('red'); g.rect(0, 0, 200, 200); g.fill(0, 0, 255, 128); g.rect(0, 0, 200, 200); }, [[100, 100, [127, 0, 128]]]],
+  'Shape with a hole': ['2d', g => { flat(g); g.beginShape(); [[20, 20], [180, 20], [180, 180], [20, 180]].forEach(p => g.vertex(...p)); g.beginContour(); [[70, 70], [130, 70], [130, 130], [70, 130]].forEach(p => g.vertex(...p)); g.endContour(); g.endShape('close'); }, [[40, 100, [255, 255, 255]], [100, 100, [0, 0, 0]]]],
+  'Gradient': ['2d', g => { flat(g); g.fill(g.linearGradient(0, 0, 200, 0, ['black', 'white'])); g.rect(0, 0, 200, 200); }, [[100, 100, [128, 128, 128]], [180, 100, [230, 230, 230]]]],
+  'Clip': ['2d', g => { flat(g); g.push(); g.clip(() => g.circle(100, 100, 100)); g.rect(0, 0, 200, 200); g.pop(); }, [[100, 100, [255, 255, 255]], [20, 100, [0, 0, 0]]]],
+  'Layer (createGraphics)': ['2d', g => { flat(g); const p = g.layer ||= g.createGraphics(100, 100, '2d', { pixelDensity: 1 }); p.background('lime'); g.image(p, 50, 50); }, [[100, 100, [0, 255, 0]], [20, 20, [0, 0, 0]]]],
+  'Text': ['2d', g => { flat(g); g.textSize(160); g.textStyle('bold'); g.textAlign('center', 'center'); g.text('\u25A0', 100, 100); }, [[100, 100, null]]],
+  'Filter': ['2d', g => { flat(g); g.fill(200, 40, 40); g.rect(0, 0, 200, 200); g.filter('invert'); }, [[100, 100, [55, 215, 215]]]],
+  '3D and light': ['3d', g => { flat(g); g.directionalLight(255, 255, 255, 0, 0, -1); g.fill('#ff8000'); g.box(100); }, [[100, 100, [255, 128, 0]], [10, 10, [0, 0, 0]]]],
+  'Shadows': ['3d', g => { flat(g); g.camera(0, 400, 0.001); g.ambientLight(51); g.directionalLight(204, 204, 204, 1, -1, 0); g.shadows(); g.push(); g.rotateX(-P / 2); g.plane(1000, 1000); g.pop(); g.translate(0, 80, 0); g.box(40); }, [[150, 100, [51, 51, 51]], [30, 100, null]]],
+  'Environment and metal': ['3d', g => { flat(g); g.environment('studio', { background: false }); g.material({ metalness: 1, roughness: 0.1 }); g.sphere(80); }, [[100, 60, null], [5, 5, [0, 0, 0]]]],
+  'Custom shader': ['3d', g => { flat(g); g.sh ||= g.createShader('uniform float k; void surface(inout Surface s) { s.color = vec3(0.0, k, 0.0); }'); g.shader(g.sh, { k: 1 }); g.box(100); }, [[100, 100, [0, 255, 0]]]]
+};
+async function check(name, backend) {
+  const [mode, draw, points] = CHECKS[name]; let r;
+  try {
+    r = await Grafika.run({ setup() { this.createCanvas(200, 200, mode); }, draw() { draw(this); } }, { backend, pixels: false, pixelDensity: 1, parent: '#stage' });
+    if (r.error) return r.error.code + ': ' + r.error.message;
+    if (backend === 'webgpu' && r.backend !== 'webgpu') return 'moved to WebGL2: ' + ((r.diagnostics.find(d => d.code === 'W_BACKEND_FALLBACK') || {}).message || 'unknown reason');
+    if (r.diagnostics.length) return r.diagnostics[0].code + ': ' + r.diagnostics[0].message;
+    const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(r.sketch.canvas, 0, 0, 200, 200);
+    for (const [px, py, want] of points) { const got = [...x.getImageData(px, py, 1, 1).data].slice(0, 3); if (want ? got.some((v, i) => Math.abs(v - want[i]) > 6) : Math.max(...got) < 60) return 'pixel ' + px + ',' + py + ' is ' + got + ', expected ' + (want || 'something bright'); }
+    return true;
+  } catch (e) { return String(e.message || e).slice(0, 200); }
+  finally { if (r && r.sketch) r.sketch.remove(); }
+}
+
+/* ---------- speed: raise the count until a frame takes longer than 1/30 s ---------- */
+const spot = (i, n, w, h) => [((i * 0.7548776662) % 1) * w, ((i * 0.5698402910) % 1) * h];
+const SPEED = {
+  'Circles': ['2d', 500, (g, n, t) => { g.background('#12131c'); g.noStroke(); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 600); g.fill(120 + i % 130, 90, 200, 160); g.circle(x + Math.sin(t + i) * 8, y, 14); } }],
+  'Lines': ['2d', 500, (g, n, t) => { g.background('#12131c'); g.stroke(255, 160, 90, 120); g.strokeWeight(2); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 600), a = t + i; g.line(x, y, x + Math.cos(a) * 30, y + Math.sin(a) * 30); } }],
+  'Text labels': ['2d', 50, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.fill('white'); g.textSize(14); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 760, 600); g.text('label ' + i % 100, x, y + Math.sin(t + i) * 4); } }],
+  'Boxes (3D)': ['3d', 200, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.ambientLight(70); g.directionalLight(255, 240, 220, -0.5, -1, -0.6); g.fill('#ff7a4d'); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 560); g.push(); g.translate(x - 400, y - 280, -((i * 37) % 300)); g.rotateY(t + i); g.box(16); g.pop(); } }],
+  'Metal spheres with shadows': ['3d', 25, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.environment('studio', { background: false }); g.toneMapping('aces'); g.directionalLight(255, 240, 220, -0.5, -1, -0.6); g.shadows(); g.push(); g.translate(0, -290, 0); g.rotateX(-P / 2); g.fill(120); g.plane(1600, 1600); g.pop(); g.fill('#ffd27a'); g.material({ metalness: 1, roughness: 0.25 }); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 760, 520); g.push(); g.translate(x - 380, y - 260 + Math.sin(t + i) * 6, -((i * 37) % 300)); g.sphere(18, 32); g.pop(); } }]
+};
+const LIMIT = 1000 / 30;
+async function speed(name, backend) {
+  const [mode, start, draw] = SPEED[name];
+  let n = start, t = 0, g; const seen = [];
+  await new Promise((ok) => {
+    g = Grafika.sketch({ setup() { this.createCanvas(800, 600, mode); this.noLoop(); }, draw() { draw(this, n, t += 0.02); ok(); } }, { backend, pixelDensity: 1, parent: '#stage' }); setTimeout(ok, 8000);
+  });
+  try {
+    const bk = () => g._backend, one = new Uint8Array(4);
+    // Wait until the GPU has really finished, otherwise only the CPU half is measured.
+    const finish = async () => { const b = bk(); if (b.gl) b.gl.readPixels(0, 0, 1, 1, b.gl.RGBA, b.gl.UNSIGNED_BYTE, one); else if (b.device) await b.device.queue.onSubmittedWorkDone(); };
+    if (g.error) return { error: g.error.message };
+    if (backend === 'webgpu' && bk().name !== 'webgpu') return { error: 'moved to WebGL2' };
+    g.redraw(); await finish();
+    for (;;) {
+      g.redraw(); await finish(); // warm up buffers of the new size
+      let ms = Infinity; const t0 = performance.now();
+      for (let k = 0; k < 6 && (k < 2 || performance.now() - t0 < 700); k++) { const a = performance.now(); g.redraw(); await finish(); ms = Math.min(ms, performance.now() - a); }
+      seen.push([n, +ms.toFixed(1)]); await sleep(0);
+      if (ms > LIMIT || n >= start * 2048) break;
+      n = Math.round(n * (ms < 6 ? 4 : 2));
+    }
+    const last = seen[seen.length - 1], prev = seen[seen.length - 2] || [0, 0];
+    const at = last[1] <= LIMIT ? last[0] : prev[0] + (last[0] - prev[0]) * Math.max(0, LIMIT - prev[1]) / (last[1] - prev[1]);
+    return { at30fps: Math.round(at), more: last[1] <= LIMIT, steps: seen };
+  } catch (e) { return { error: String(e.message || e).slice(0, 200) }; }
+  finally { g.remove(); }
+}
+
+/* ---------- device ---------- */
+async function device() {
+  const c = document.createElement('canvas'), gl = c.getContext('webgl2'), d = { userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory, screen: screen.width + 'x' + screen.height, pixelRatio: devicePixelRatio };
+  if (gl) { const e = gl.getExtension('WEBGL_debug_renderer_info'); d.webgl = { gpu: gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER), maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE), maxSamples: gl.getParameter(gl.MAX_SAMPLES) }; const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } else d.webgl = null;
+  let a = null; try { a = navigator.gpu && await navigator.gpu.requestAdapter(); } catch { /* not available */ }
+  d.webgpu = a ? { vendor: a.info && a.info.vendor, architecture: a.info && a.info.architecture, description: a.info && a.info.description, maxTexture: a.limits.maxTextureDimension2D } : null;
+  return d;
+}
+
+const cell = (row, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; row.append(td); return td; };
+async function main() {
+  $('run').disabled = true; $('bar').hidden = false; $('done').hidden = true;
+  for (const t of ['checks', 'speed']) { $(t).tBodies[0].textContent = ''; $(t).hidden = false; }
+  const result = { version: Grafika.version, date: new Date().toISOString(), device: await device(), checks: {}, speed: {} };
+  const backends = [...(result.device.webgl ? ['webgl'] : []), ...(result.device.webgpu ? ['webgpu'] : [])], label = { webgl: 'WebGL2', webgpu: 'WebGPU' };
+  const total = (Object.keys(CHECKS).length + Object.keys(SPEED).length * 6) * Math.max(1, backends.length); let at = 0;
+  const step = async (text, k) => { $('now').textContent = text; $('bar').value = at / total; at += k; await sleep(30); };
+  for (const name of Object.keys(CHECKS)) {
+    const row = $('checks').tBodies[0].insertRow(), o = result.checks[name] = {}; cell(row, name);
+    for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available'); if (!backends.includes(b)) continue; await step('Checking ' + name.toLowerCase() + ', ' + label[b], 1); const r = o[b] = await check(name, b); td.textContent = r === true ? 'correct' : r; td.className = r === true ? 'ok' : 'bad'; }
+  }
+  for (const name of Object.keys(SPEED)) {
+    const row = $('speed').tBodies[0].insertRow(), o = result.speed[name] = {}; cell(row, name);
+    for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available', 'n'); if (!backends.includes(b)) continue; await step('Measuring ' + name.toLowerCase() + ', ' + label[b], 6); const r = o[b] = await speed(name, b); td.textContent = r.error ? r.error : (r.more ? 'over ' : '') + r.at30fps.toLocaleString('en'); if (r.error) td.className = 'n bad'; await sleep(150); }
+  }
+  $('bar').value = 1; $('now').textContent = 'Done. Copy the result and paste it into an issue or a chat.'; $('out').value = JSON.stringify(result); $('done').hidden = false; $('run').disabled = false; $('run').textContent = 'Run again'; $('run').className = 'quiet';
+  window.benchmarkResult = result;
+}
+$('run').onclick = () => main().catch(e => { $('now').textContent = 'The test stopped: ' + e.message; $('run').disabled = false; });
+$('copy').onclick = async () => { const o = $('out'); try { await navigator.clipboard.writeText(o.value); } catch { o.select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy the result'; }, 2000); };
+if (typeof Grafika === 'undefined') { $('now').textContent = 'grafika.js did not load. Keep it next to benchmark.html.'; $('run').disabled = true; }
+</script>
+</body>
+</html>

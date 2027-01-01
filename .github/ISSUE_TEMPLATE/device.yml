@@ -1,0 +1,11 @@
+name: Browser or device report
+description: Results of benchmark.html, good or bad
+labels: [device-report]
+body:
+  - type: textarea
+    id: result
+    attributes: { label: Paste the copied result, render: json }
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes: { label: "Anything that looked wrong?" }

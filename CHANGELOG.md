@@ -1,0 +1,59 @@
+# Changelog
+
+This project follows [semantic versioning](https://semver.org). From 1.0 on, a sketch written for 1.x keeps giving the same picture in every later 1.x release.
+
+## 1.0.0-rc.1
+
+No new drawing features: this release makes the library ready to depend on.
+
+- All error messages, hints, documentation, and examples are in English.
+- Published as an npm package with an ES module, a minified build, and the `grafika-agent` command.
+- `save('work.png', { dpi: 300 })` and `grafika-agent render --dpi 300` write the print resolution into PNG and JPEG files.
+- `grafika-agent --no-antialias` for canvases that need less GPU memory.
+- `benchmark.html` checks a browser and measures its speed.
+
+**Changed**
+
+- The built-in environments `siang`, `senja`, and `malam` are now `day`, `sunset`, and `night`. The old names still work and give a `W_RENAMED` warning.
+- The examples have English file names and params.
+
+**Fixed**
+
+- A canvas too large for the device said "WebGL2 is not available". It now reports `E_CANVAS_SIZE` with the limit of the device and what to try. A browser that really has no WebGL2 reports `E_NO_WEBGL`.
+- Overwriting `this.width` or `this.height` in a sketch silently broke the drawing. It is now reported as `E_SHADOWED`.
+
+## 0.12.0
+
+HDR panoramas: `loadHDR()` for `.hdr` and `.exr`, `Grafika.parseHDR()`, and GGX-filtered reflections. Fixed a thin line at the poles of every environment.
+
+## 0.11.0
+
+Texture mapping on par with the three.js basics: `textureMaps()`, `textureMapping()`, `textureTransform()`, `textureWrap()`, `textureFilter()`, per-face textures, cube maps, refraction, and `toImage()`. GLB files now respect their wrap modes, filters, second UV set, and UV rotation, so some models look different, and correct.
+
+## 0.10.0
+
+3D on WebGPU, GLSL to WGSL translation, and shader checks without a GPU.
+
+## 0.9.0
+
+GLB animation, skins, and morph targets; `createShader()`; `loadFont()` and `textPoints()`; gradients on text; `saveVideo()`; `loadPixels()`.
+
+## 0.8.0
+
+3D: `material()`, `environment()`, `hemisphereLight()`, `fog()`, `toneMapping()`, automatic instancing, GLB/glTF, `extrude()`, `lathe()`, `tube()`, `line3D()`, `text3D()`, `sprite()`, `pick()`. 2D: `clip()`, `filter()`, SVG export.
+
+## 0.7.0
+
+`shadows()`, `spotLight()`, `textureRepeat()`, `normalMap()`, `createMesh()`, `loadModel()`, `strokeDash()`, and text boxes. Isolation of sketches in the command line tool.
+
+## 0.6.0
+
+Correct fills for every polygon, curves, holes, gradients, blend modes, and antialiasing on WebGPU.
+
+## 0.5.0
+
+`Grafika.run()`, diagnostics with codes and hints, declared `params`, and the command line tool.
+
+## 0.1.0 - 0.4.1
+
+The first versions: 2D and 3D on WebGL2, `text()`, 2D on WebGPU, persistent canvas, and `createGraphics()`.

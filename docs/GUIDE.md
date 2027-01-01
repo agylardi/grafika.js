@@ -657,6 +657,8 @@ Grafika.sketch(def, { backend: 'webgpu' });
 
 - **2D:** all shapes of a frame are collected and sent in as few draw calls as possible, usually one. Text, images, and blend mode changes split the batch.
 - **3D:** objects with the same geometry and material are instanced automatically. Create meshes, shaders, and textures in `setup()`.
+- **Phones:** keep small objects simple, e.g. `sphere(18, 12)` instead of `sphere(18, 32)`. Triangles smaller than a pixel are the most expensive kind. `pixelDensity(1)` and `{ antialias: false }` help too.
+- **Windows with heavy 3D:** try `{ backend: 'webgpu' }`.
 - `Grafika.run()` and `inspect()` tell you what a frame contains. Open `benchmark.html` to measure your own device.
 
 ## 15. Automation and AI agents

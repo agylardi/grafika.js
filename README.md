@@ -69,7 +69,7 @@ npx grafika-agent batch sketch.js --seeds 1..8 --vary palette=sunset,sea
 
 ## Browser support
 
-Tested automatically in Chromium with WebGL2 and WebGPU. Firefox and Safari support WebGL2 and are expected to work, but have not been verified yet. Open `benchmark.html` in your browser to check it and measure its speed; reports are very welcome as issues.
+Tested automatically in Chromium with WebGL2 and WebGPU, and by hand in Chrome on Windows (AMD Radeon R7) and Android (Adreno 506, WebGL2). Firefox and Safari support WebGL2 and are expected to work, but have not been verified yet. Open `benchmark.html` in your browser to check it and measure its speed; reports are very welcome as issues.
 
 ## License
 

@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.2
+ * grafika.js v1.0.0-rc.3
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -1385,7 +1385,7 @@ layout(location=2) in vec2 aUV;
 layout(location=4) in mat4 iModel;  // per object (4-7)
 ${loc}
 ${K.uv2 ? 'layout(location=10) in vec2 aUV2; out vec2 vUV2;' : ''}
-${depth ? 'uniform mat4 uM;' : 'uniform mat4 uView, uProj;\nout vec3 vN; out vec3 vPos; out vec4 vCol; flat out vec4 vMat;'}
+${depth ? 'uniform mat4 uM;' : 'uniform mat4 uView, uProj;\nout vec3 vN; out vec3 vPos; out vec4 vCol; out vec4 vMat;'}
 out vec2 vUV; ${K.obj ? 'out vec3 vObj; out vec3 vON;' : ''}
 uniform highp vec3 uBMin, uBSize;
 ${_glslMaps(K)}
@@ -1428,7 +1428,7 @@ function _fs3(K, sh) {
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 precision highp sampler2DArrayShadow;
-in vec3 vN; in vec3 vPos; in vec4 vCol; flat in vec4 vMat;
+in vec3 vN; in vec3 vPos; in vec4 vCol; in vec4 vMat; // not "flat", although constant per object: flat makes Direct3D add a geometry shader
 uniform vec3 uEmis;
 uniform bool uLit; uniform mat4 uView;
 uniform vec3 uAmbient, uSky, uGround;
@@ -1491,7 +1491,7 @@ void main() {
   if (cut > 0.0) base.a = 1.0;
   vec3 V = normalize(uEye - vPos), emt = ${K.has('emis') ? tx('emis', 'rgb') : 'vec3(1.0)'}, nIn = normalize(vN);
   float rough0 = vMat.z${K.has('rough') ? ' * ' + tx('rough', 'g') : ''}, metal0 = max(vMat.w, 0.0)${K.has('metal') ? ' * ' + tx('metal', 'b') : ''}, spk = ${K.has('spec') ? tx('spec', 'r') : '1.0'};
-  ${surf ? `Surface s = Surface(base.rgb, base.a, vMat.w >= 0.0 ? rough0 : 0.6, metal0, uEmis * emt, nIn, vPos, V, uvT(${K.n}, gUV));
+  ${surf ? `Surface s = Surface(base.rgb, base.a, vMat.w > -0.5 ? rough0 : 0.6, metal0, uEmis * emt, nIn, vPos, V, uvT(${K.n}, gUV));
   surface(s); base = clamp(vec4(s.color, s.alpha), 0.0, 1.0);
   if (base.a < 0.004) discard;
   vec3 em = lin(max(s.emission, 0.0)); nIn = normalize(s.normal); rough0 = s.roughness; metal0 = clamp(s.metalness, 0.0, 1.0);` : 'vec3 em = lin(uEmis) * lin(emt);'}
@@ -1507,7 +1507,7 @@ void main() {
     ${relief ? 'N = ' + two('height', relief) + ';' : ''}
     ${K.has('matcap') ? `vec3 vn = mat3(uView) * N, vv = mat3(uView) * V, mx = normalize(vec3(vv.z, 0.0, -vv.x)), my = cross(vv, mx);
     vec2 mu = vec2(dot(mx, vn), dot(my, vn)) * 0.495 + 0.5;
-    col = alb * lin(texture(t_matcap, vec2(mu.x, 1.0 - mu.y)).rgb) + em;` : `bool pbr = vMat.w >= 0.0;
+    col = alb * lin(texture(t_matcap, vec2(mu.x, 1.0 - mu.y)).rgb) + em;` : `bool pbr = vMat.w > -0.5;
     float rough = clamp(rough0, 0.045, 1.0), metal = metal0, a2 = rough * rough * rough * rough;
     vec3 F0 = mix(vec3(0.04 * spk), alb, metal);
     float nv = max(dot(N, V), 1e-4);
@@ -7415,7 +7415,7 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.2';
+Grafika.version = '1.0.0-rc.3';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
 Grafika._withDpi = _withDpi;               // internal, used by the CLI

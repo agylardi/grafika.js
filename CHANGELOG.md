@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org). From 1.0 on, a sketch written for 1.x keeps giving the same picture in every later 1.x release.
 
+## 1.0.0-rc.3
+
+- WebGL2 3D shaders no longer use `flat` varyings. On Windows, Direct3D emulates them with a geometry shader for every triangle, which made detailed meshes slow.
+- Visual tests no longer depend on how a processor antialiases edges, and catch smaller mistakes.
+
 ## 1.0.0-rc.2
 
 Based on the first benchmark of a real GPU (AMD Radeon R7, Chrome on Windows), where all 24 picture checks were correct.

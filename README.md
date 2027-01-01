@@ -86,7 +86,7 @@ These tests were written by the same AI that wrote the code, and there has been 
 
 ## Browser support
 
-Tested automatically in Chromium with WebGL2 and WebGPU, and by hand in Chrome on Windows (AMD Radeon R7) and Android (Adreno 506, WebGL2). In Firefox 162 on the same Windows laptop, WebGL2 passes every picture check. WebGPU does not: every picture came back black there, and the cause is still being investigated. grafika.js uses WebGL2 unless you ask for `backend: 'webgpu'`, so sketches work in Firefox without any change. Safari has not been verified: it supports WebGL2 and is expected to work, but no Apple device was available. Open `benchmark.html` in your browser to check it and measure its speed; reports are very welcome as issues.
+Tested automatically in Chromium with WebGL2 and WebGPU, and by hand in Chrome on Windows (AMD Radeon R7) and Android (Adreno 506, WebGL2). Firefox 162 on the same Windows laptop passes every picture check with WebGL2 and WebGPU. Safari has not been verified: it supports WebGL2 and is expected to work, but no Apple device was available. Open `benchmark.html` in your browser to check it and measure its speed; reports are very welcome as issues.
 
 ## License
 

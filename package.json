@@ -1,6 +1,6 @@
 {
   "name": "grafika.js",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "description": "Creative coding for 2D and 3D on WebGL2 and WebGPU: as easy as p5.js, in one file, made for people and AI agents.",
   "keywords": ["creative-coding", "generative-art", "webgl", "webgl2", "webgpu", "3d", "canvas", "p5js", "svg", "hdr"],
   "license": "MIT",

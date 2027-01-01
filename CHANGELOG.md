@@ -4,6 +4,15 @@ This project follows [semantic versioning](https://semver.org). From 1.0 on, a s
 
 All versions are written by Claude, Anthropic's AI, directed by Agyl Ardi Rahmadi. *Model* names the one that wrote a version. Up to 0.11.0 the exact model was not recorded per version; those were written with Claude Opus 5.5 or newer.
 
+## 1.0.0-rc.6 (2027-01-02)
+
+*Model: Claude Opus 5.6*
+
+- WebGPU with antialiasing stayed black in Firefox on Windows with an AMD Radeon. Direct3D 12 requires that a texture is cleared before an antialiased picture is resolved into it, and grafika.js did not do that. It now clears the texture once when it is created. Confirmed on the affected laptop (Firefox 162, Radeon R7): all 24 picture checks are correct. In older versions, use `{ antialias: false }` or WebGL2.
+- A test checks that every antialiasing target is cleared before its first use, in 2D, 3D, filters, and after resizing.
+
+**Security.** Reviewed: the changes since rc.5, which are one extra clear in the WebGPU backend, a test, and the documentation. No new input or output. No vulnerability found.
+
 ## 1.0.0-rc.5 (2027-01-02)
 
 *Model: Claude Opus 5.6*

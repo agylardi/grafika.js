@@ -264,6 +264,18 @@ for (const be of ['webgl', 'webgpu']) { const p = await b.newPage(); p.on('conso
     return { n: Object.keys(VALID).length + Object.keys(BROKEN).length, bad };
   });
   fail += R.bad.length; console.log(`shaders: ${R.n - R.bad.length}/${R.n} agree between the checker, WebGL2, and WebGPU`); R.bad.forEach(r => console.log('  FAILED', JSON.stringify(r))); }
+{ // Direct3D 12 needs a cleared texture before antialiasing may resolve into it; without that, Firefox on AMD stays black.
+  const p = await b.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/`);
+  const R = await p.evaluate(async () => {
+    const V = new WeakMap(), ready = new WeakSet(), bad = [], E = GPUCommandEncoder.prototype, T = GPUTexture.prototype, cv = T.createView, br = E.beginRenderPass; let label = '', resolves = 0;
+    T.createView = function (d) { const v = cv.call(this, d); V.set(v, this); return v; };
+    E.beginRenderPass = function (d) { for (const c of d.colorAttachments) { const t = V.get(c.view), r = c.resolveTarget && V.get(c.resolveTarget); if (r) { resolves++; if (!ready.has(r)) bad.push(label); } if (t && c.loadOp === 'clear') ready.add(t); } return br.call(this, d); };
+    try {
+      for (const [n, mode, draw] of [['2d', '2d', g => g.circle(50, 50, 40)], ['3d', '3d', g => g.box(30)], ['filter', '2d', g => { g.circle(50, 50, 40); g.filter('invert'); }], ['resize', '2d', g => { if (g.frameCount === 1) g.resizeCanvas(90, 70); g.circle(40, 40, 30); }]]) { label = n; const r = await Grafika.run({ setup() { this.createCanvas(100, 100, mode); }, draw() { this.background(0); draw(this); } }, { backend: 'webgpu', pixels: false, frames: 2 }); if (r.backend !== 'webgpu' || r.error) bad.push(n + ': ' + r.backend); r.sketch.remove(); }
+    } finally { T.createView = cv; E.beginRenderPass = br; }
+    return { bad, resolves };
+  });
+  const ok = !R.bad.length && R.resolves >= 8; if (!ok) fail++; console.log('antialias targets are cleared before their first use: ' + (ok ? 'yes' : 'FAILED ' + JSON.stringify(R))); }
 await b.close();
 { // WebGPU straight to the screen (not Grafika.run headless mode): shows, accumulates, resizes, and recovers after a device loss.
   const b = await pw.chromium.launch({ args: [...args.filter(a => !a.startsWith('--enable-features')), ...(process.platform === 'linux' ? ['--use-vulkan=swiftshader', '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan', '--disable-vulkan-surface'] : [])] }), p = await b.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/`);

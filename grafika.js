@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.5
+ * grafika.js v1.0.0-rc.6
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -3574,6 +3574,11 @@ class GPUBackend {
     if (this.samples > 1) this._ms = this.device.createTexture({ // persistent as well so accumulation stays smooth
       size: [w, h], format: this.format, sampleCount: this.samples, usage: GPUTextureUsage.RENDER_ATTACHMENT
     });
+    if (this._ms) { // Direct3D 12 needs a clear before the first antialiasing resolve: without it, Firefox on AMD keeps the texture black
+      const enc = this.device.createCommandEncoder();
+      enc.beginRenderPass({ colorAttachments: [{ view: this._target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] }).end();
+      this.device.queue.submit([enc.finish()]);
+    }
     this._tw = w; this._th = h;
     return true; // new texture -> must be cleared
   }
@@ -7419,7 +7424,7 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.5';
+Grafika.version = '1.0.0-rc.6';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
 Grafika._parsers = { gltf: _loadGLTF, font: async (b) => new Outline(await _unwoff(b)) }; // internal, for test/fuzz.mjs

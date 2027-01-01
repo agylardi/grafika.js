@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.4
+ * grafika.js v1.0.0-rc.5
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -7419,7 +7419,7 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.4';
+Grafika.version = '1.0.0-rc.5';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
 Grafika._parsers = { gltf: _loadGLTF, font: async (b) => new Outline(await _unwoff(b)) }; // internal, for test/fuzz.mjs

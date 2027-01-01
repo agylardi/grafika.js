@@ -37,6 +37,7 @@
   <table id="checks" hidden><thead><tr><th>Correct picture</th><th>WebGL2</th><th>WebGPU</th></tr></thead><tbody></tbody></table>
   <table id="speed" hidden><thead><tr><th>Objects per frame at 30 fps</th><th class="n">WebGL2</th><th class="n">WebGPU</th></tr></thead><tbody></tbody></table>
   <table id="detail" hidden><thead><tr><th>200 metal spheres, ms per frame</th><th class="n">WebGL2</th><th class="n">WebGPU</th></tr></thead><tbody></tbody></table>
+  <div id="look" hidden><p style="margin-top:24px">Some WebGPU pictures were wrong. Both boxes should show a white circle moving on orange: WebGL2 first, WebGPU second. Please mention what you see in the second box.</p><div id="lookAt" style="display:flex;gap:12px;margin-top:12px"></div></div>
   <div id="done" hidden>
     <button id="copy" type="button">Copy the result</button>
     <textarea id="out" readonly aria-label="Result as JSON"></textarea>
@@ -70,7 +71,7 @@ async function check(name, backend) {
     if (backend === 'webgpu' && r.backend !== 'webgpu') return 'moved to WebGL2: ' + ((r.diagnostics.find(d => d.code === 'W_BACKEND_FALLBACK') || {}).message || 'unknown reason');
     if (r.diagnostics.length) return r.diagnostics[0].code + ': ' + r.diagnostics[0].message;
     const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(r.sketch.canvas, 0, 0, 200, 200);
-    for (const [px, py, want] of points) { const got = [...x.getImageData(px, py, 1, 1).data].slice(0, 3); if (want ? got.some((v, i) => Math.abs(v - want[i]) > 6) : Math.max(...got) < 60) return 'pixel ' + px + ',' + py + ' is ' + got + ', expected ' + (want || 'something bright'); }
+    for (const [px, py, want] of points) { const got = [...x.getImageData(px, py, 1, 1).data].slice(0, 3); if (want ? got.some((v, i) => Math.abs(v - want[i]) > 6) : Math.max(...got) < 60) return 'pixel ' + px + ',' + py + ' is ' + got + (x.getImageData(px, py, 1, 1).data[3] ? '' : ' (empty)') + ', expected ' + (want || 'something bright'); }
     return true;
   } catch (e) { return String(e.message || e).slice(0, 200); }
   finally { if (r && r.sketch) r.sketch.remove(); }
@@ -96,7 +97,7 @@ const DETAIL = { 'Complete': {}, 'Without shadows': { shadow: false }, 'Without 
 const LIMIT = 1000 / 30;
 async function speed(name, backend, only) {
   const [mode, start, draw] = only ? ['3d', 200, (g, n, t) => spheres(g, n, t, only)] : SPEED[name];
-  let n = start, t = 0, g; const seen = [];
+  let n = start, t = 0, g, coarse = false; const seen = [];
   await new Promise((ok) => {
     g = Grafika.sketch({ setup() { this.createCanvas(800, 600, mode); this.noLoop(); }, draw() { draw(this, n, t += 0.02); ok(); } }, { backend, pixelDensity: 1, parent: '#stage', antialias: !(only && only.antialias === false) }); setTimeout(ok, 8000);
   });
@@ -107,10 +108,14 @@ async function speed(name, backend, only) {
     if (g.error) return { error: g.error.message };
     if (backend === 'webgpu' && bk().name !== 'webgpu') return { error: 'moved to WebGL2' };
     g.redraw(); await finish();
+    // Some browsers report finished GPU work only every 100 ms or so. One frame cannot be timed there: time a row of frames instead.
+    if (backend === 'webgpu') { let w = Infinity; for (let k = 0; k < 2; k++) { const a = performance.now(); bk().device.queue.submit([]); await finish(); w = Math.min(w, performance.now() - a); } coarse = w > 20; }
     for (;;) {
       g.redraw(); await finish(); // warm up buffers of the new size
       let ms = Infinity, cpu = Infinity; const t0 = performance.now();
-      for (let k = 0; k < 6 && (k < 2 || performance.now() - t0 < 700); k++) { const a = performance.now(); g.redraw(); cpu = Math.min(cpu, performance.now() - a); await finish(); ms = Math.min(ms, performance.now() - a); }
+      if (coarse) {
+        for (let many = 10; ; many = Math.min(120, many * 3)) { const a = performance.now(); let c = 0; for (let k = 0; k < many; k++) { const b = performance.now(); g.redraw(); c += performance.now() - b; } await finish(); const all = performance.now() - a; ms = all / many; cpu = c / many; if (all > 1000 || many === 120) break; }
+      } else for (let k = 0; k < 6 && (k < 2 || performance.now() - t0 < 700); k++) { const a = performance.now(); g.redraw(); cpu = Math.min(cpu, performance.now() - a); await finish(); ms = Math.min(ms, performance.now() - a); }
       seen.push([n, +ms.toFixed(1), +cpu.toFixed(1)]); await sleep(0);
       if (only) return { ms: seen[0][1], cpu: seen[0][2] };
       if (ms > LIMIT || n >= start * 2048) break;
@@ -118,9 +123,38 @@ async function speed(name, backend, only) {
     }
     const last = seen[seen.length - 1], prev = seen[seen.length - 2] || [0, 0];
     const at = last[1] <= LIMIT ? last[0] : prev[0] + (last[0] - prev[0]) * Math.max(0, LIMIT - prev[1]) / (last[1] - prev[1]);
-    return { at30fps: Math.round(at), more: last[1] <= LIMIT, steps: seen };
+    return { at30fps: Math.round(at), more: last[1] <= LIMIT, steps: seen, ...(coarse ? { coarse } : {}) };
   } catch (e) { return { error: String(e.message || e).slice(0, 200) }; }
   finally { g.remove(); }
+}
+
+/* ---------- when WebGPU draws wrong pictures: find the first step that fails, without and then with the library ---------- */
+async function diagnose() {
+  const d = { errors: [] }, U = GPUTextureUsage, B = GPUBufferUsage, size = [64, 64], note = (k, e) => { d[k] = String(e && e.message || e).slice(0, 200); };
+  let dev; try { dev = await (await navigator.gpu.requestAdapter()).requestDevice(); } catch (e) { note('device', e); return d; }
+  dev.lost.then(i => { if (i.reason !== 'destroyed') d.lost = (i.reason + ' ' + i.message).slice(0, 200); });
+  dev.addEventListener('uncapturederror', e => { if (d.errors.length < 5) d.errors.push(e.error.message.slice(0, 300)); });
+  const fmt = d.format = navigator.gpu.getPreferredCanvasFormat(), red = fmt === 'bgra8unorm' ? 2 : 0;
+  const slow = (p) => Promise.race([p, sleep(5000).then(() => { throw new Error('no answer within 5 seconds'); })]);
+  const read = async (fill, n = 4) => { const buf = dev.createBuffer({ size: 256 * 64, usage: B.COPY_DST | B.MAP_READ }), enc = dev.createCommandEncoder(); fill(enc, buf); dev.queue.submit([enc.finish()]); await slow(buf.mapAsync(GPUMapMode.READ)); const at = 256 * 32 + 128, v = [...new Uint8Array(buf.getMappedRange()).slice(at, at + n)]; buf.destroy(); return v; };
+  const rgb = (v) => [v[red], v[1], v[2 - red], v[3]].join(','), clear = (enc, view, resolveTarget) => enc.beginRenderPass({ colorAttachments: [{ view, ...(resolveTarget ? { resolveTarget } : {}), loadOp: 'clear', storeOp: 'store', clearValue: [1, 0.4, 0, 1] }] });
+  const target = (extra = {}) => dev.createTexture({ size, format: fmt, usage: U.RENDER_ATTACHMENT | (extra.sampleCount ? 0 : U.COPY_SRC | U.TEXTURE_BINDING), ...extra }), copy = (enc, texture, buffer) => enc.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 256 }, size);
+  const tests = { // every color must be 255,102,0,255
+    wait: async () => { const a = performance.now(); dev.queue.submit([]); await slow(dev.queue.onSubmittedWorkDone()); return Math.round(performance.now() - a) + ' ms'; },
+    buffer: async () => { const s = dev.createBuffer({ size: 256 * 64, usage: B.COPY_SRC | B.COPY_DST }); dev.queue.writeBuffer(s, 0, new Uint8Array(256 * 64).fill(77)); return (await read((enc, buf) => enc.copyBufferToBuffer(s, 0, buf, 0, 256 * 64))).join(',') + ' (77 expected)'; },
+    clear: async () => { const t = target(); return rgb(await read((enc, buf) => { clear(enc, t.createView()).end(); copy(enc, t, buf); })); },
+    clearThenWait: async () => { const t = target(), e = dev.createCommandEncoder(); clear(e, t.createView()).end(); dev.queue.submit([e.finish()]); await slow(dev.queue.onSubmittedWorkDone()); return rgb(await read((enc, buf) => copy(enc, t, buf))); },
+    antialias: async () => { const t = target(), m = target({ sampleCount: 4 }); return rgb(await read((enc, buf) => { clear(enc, m.createView(), t.createView()).end(); copy(enc, t, buf); })); },
+    shader: async () => { const t = target(), module = dev.createShaderModule({ code: '@vertex fn vs(@builtin(vertex_index) i : u32) -> @builtin(position) vec4f { return vec4f(f32(i % 2u) * 4.0 - 1.0, f32(i / 2u) * 4.0 - 1.0, 0.0, 1.0); } @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.4, 0.0, 1.0); }' }); const p = dev.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: fmt }] } }); return rgb(await read((enc, buf) => { const s = enc.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] }); s.setPipeline(p); s.draw(3); s.end(); copy(enc, t, buf); })); }
+  };
+  for (const k of Object.keys(tests)) try { d[k] = await tests[k](); } catch (e) { note(k, e); }
+  await sleep(200); dev.destroy();
+  // The library on a visible canvas. It stays on the page: the eye sees what reading pixels may not.
+  try {
+    const box = $('look'), pair = {}; box.hidden = false; $('lookAt').textContent = '';
+    for (const b of ['webgl', 'webgpu']) { const g = pair[b] = Grafika.sketch({ setup() { this.createCanvas(160, 120); }, draw() { this.background(255, 102, 0); this.noStroke(); this.fill(255); this.circle(80 + Math.sin(this.frameCount / 30) * 40, 60, 40); } }, { backend: b, parent: '#lookAt' }); await sleep(1200); const c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d'); g.redraw(); x.drawImage(g.canvas, 0, 0, 160, 120); d['visible_' + b] = [...x.getImageData(4, 4, 1, 1).data].join(',') + ' ' + g._backend.name + ' frame ' + g.frameCount + (g.diagnostics.length ? ' ' + g.diagnostics.map(q => q.code + ': ' + q.message).join(' | ').slice(0, 400) : ''); }
+  } catch (e) { note('visible', e); }
+  return d;
 }
 
 /* ---------- device ---------- */
@@ -144,6 +178,8 @@ async function main() {
     const row = $('checks').tBodies[0].insertRow(), o = result.checks[name] = {}; cell(row, name);
     for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available'); if (!backends.includes(b)) continue; await step('Checking ' + name.toLowerCase() + ', ' + label[b], 1); const r = o[b] = await check(name, b); td.textContent = r === true ? 'correct' : r; td.className = r === true ? 'ok' : 'bad'; }
   }
+  $('look').hidden = true; for (const c of [...$('lookAt').children]) c.remove();
+  if (Object.values(result.checks).some(o => o.webgpu && o.webgpu !== true) || /[?&]diagnose/.test(location.search)) { await step('Looking for the cause in WebGPU', 0); result.diagnosis = await diagnose(); }
   for (const name of Object.keys(SPEED)) {
     const row = $('speed').tBodies[0].insertRow(), o = result.speed[name] = {}; cell(row, name);
     for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available', 'n'); if (!backends.includes(b)) continue; await step('Measuring ' + name.toLowerCase() + ', ' + label[b], 6); const r = o[b] = await speed(name, b); td.textContent = r.error ? r.error : (r.more ? 'over ' : '') + r.at30fps.toLocaleString('en'); if (r.error) td.className = 'n bad'; await sleep(150); }

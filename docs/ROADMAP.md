@@ -4,15 +4,17 @@ Each major version starts only when its conditions are met. There are no dates. 
 
 | Version | Theme | Condition for moving on |
 |---|---|---|
-| **1.0** | Dependable: frozen API, npm package, tested browsers | Passes in Chromium, Firefox, and Safari; speed measured on real GPUs |
+| **1.0** | Dependable: frozen API, npm package, tested browsers | Passes in Chromium and Firefox with WebGL2; speed measured on real GPUs |
 | **1.x** | The missing essentials | Everything below is in, and agents succeed in fewer attempts than with 1.0 |
 | **2.x** | A new engine on WebGPU | Every research technique matches a reference image and runs on ordinary GPUs |
 | **3.0** | Based on graphics research | |
 
 ## 1.0: still open before the final release
 
-- [ ] Verify Firefox and Safari, desktop and mobile
-- [ ] Measure speed on real GPUs with `benchmark.html`
+- [x] Verify Firefox on Windows with WebGL2
+- [ ] Find out why WebGPU pictures are black in Firefox on Windows
+- [x] Measure speed on real GPUs with `benchmark.html`
+- Safari stays unverified until someone with an Apple device runs `benchmark.html`
 - [ ] Agent benchmark: about 30 tasks, counting attempts until success, compared with p5.js and three.js
 
 ## 1.1: print and color

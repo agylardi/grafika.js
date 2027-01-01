@@ -4,6 +4,16 @@ This project follows [semantic versioning](https://semver.org). From 1.0 on, a s
 
 All versions are written by Claude, Anthropic's AI, directed by Agyl Ardi Rahmadi. *Model* names the one that wrote a version. Up to 0.11.0 the exact model was not recorded per version; those were written with Claude Opus 5.5 or newer.
 
+## 1.0.0-rc.5 (2027-01-02)
+
+*Model: Claude Opus 5.6*
+
+- First results from Firefox (162, Windows, Radeon R7). WebGL2: all 12 picture checks are correct. WebGPU: every picture is black, for a reason not yet known. The default backend is WebGL2, so only sketches that ask for `backend: 'webgpu'` are affected.
+- `benchmark.html` finds the first WebGPU step that fails when a picture is wrong, and shows both backends side by side.
+- `benchmark.html` can measure WebGPU in browsers that report finished GPU work only about every 100 ms, as Firefox does; the WebGPU speeds it showed there before were wrong. Such results are marked `coarse`: in a simulation they came out up to about 30% too high.
+
+**Security.** Reviewed: the changes since rc.4, which are only in the benchmark page and the documentation. The page still sends nothing anywhere. No vulnerability found.
+
 ## 1.0.0-rc.4 (2027-01-02)
 
 *Model: Claude Opus 5.6*

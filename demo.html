@@ -199,11 +199,13 @@ const demos = {}, all = [];
     if (name) { demos[name] = g; controls(name, g, Grafika.paramsOf(def), tag.dataset.controls); }
     return g;
   };
-  // A page opened through file:// cannot fetch files: use the small panorama stored in this page.
-  if (location.protocol === 'file:') {
-    const load = Grafika.prototype.loadHDR;
-    Grafika.prototype.loadHDR = function (url, o) { return load.call(this, /^(data|blob):/.test(url) ? url : document.getElementById('hdrdata').textContent.trim(), o); };
-  }
+  // The examples name files next to themselves, but this page is one folder up.
+  // A page opened through file:// cannot fetch files: it uses the small panorama stored in this page.
+  const load = Grafika.prototype.loadHDR;
+  Grafika.prototype.loadHDR = function (url, o) {
+    if (!/^(data|blob|https?):/.test(url)) url = location.protocol === 'file:' ? document.getElementById('hdrdata').textContent.trim() : 'examples/' + url;
+    return load.call(this, url, o);
+  };
 }
 const button = (box, text, click) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = () => click(b); box.append(b); return b; };
 // Controls come straight from the params a sketch declares.

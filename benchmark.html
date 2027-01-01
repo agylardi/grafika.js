@@ -36,6 +36,7 @@
   <div id="stage"></div>
   <table id="checks" hidden><thead><tr><th>Correct picture</th><th>WebGL2</th><th>WebGPU</th></tr></thead><tbody></tbody></table>
   <table id="speed" hidden><thead><tr><th>Objects per frame at 30 fps</th><th class="n">WebGL2</th><th class="n">WebGPU</th></tr></thead><tbody></tbody></table>
+  <table id="detail" hidden><thead><tr><th>200 metal spheres, ms per frame</th><th class="n">WebGL2</th><th class="n">WebGPU</th></tr></thead><tbody></tbody></table>
   <div id="done" hidden>
     <button id="copy" type="button">Copy the result</button>
     <textarea id="out" readonly aria-label="Result as JSON"></textarea>
@@ -77,19 +78,27 @@ async function check(name, backend) {
 
 /* ---------- speed: raise the count until a frame takes longer than 1/30 s ---------- */
 const spot = (i, n, w, h) => [((i * 0.7548776662) % 1) * w, ((i * 0.5698402910) % 1) * h];
+const spheres = (g, n, t, { shadow = true, env = true }) => {
+  g.background('#12131c'); g.noStroke(); if (env) g.environment('studio', { background: false }); g.toneMapping('aces'); g.directionalLight(255, 240, 220, -0.5, -1, -0.6); if (shadow) g.shadows();
+  g.push(); g.translate(0, -290, 0); g.rotateX(-P / 2); g.fill(120); g.plane(1600, 1600); g.pop();
+  g.fill('#ffd27a'); g.material({ metalness: 1, roughness: 0.25 });
+  for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 760, 520); g.push(); g.translate(x - 380, y - 260 + Math.sin(t + i) * 6, -((i * 37) % 300)); g.sphere(18, 32); g.pop(); }
+};
 const SPEED = {
   'Circles': ['2d', 500, (g, n, t) => { g.background('#12131c'); g.noStroke(); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 600); g.fill(120 + i % 130, 90, 200, 160); g.circle(x + Math.sin(t + i) * 8, y, 14); } }],
   'Lines': ['2d', 500, (g, n, t) => { g.background('#12131c'); g.stroke(255, 160, 90, 120); g.strokeWeight(2); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 600), a = t + i; g.line(x, y, x + Math.cos(a) * 30, y + Math.sin(a) * 30); } }],
   'Text labels': ['2d', 50, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.fill('white'); g.textSize(14); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 760, 600); g.text('label ' + i % 100, x, y + Math.sin(t + i) * 4); } }],
   'Boxes (3D)': ['3d', 200, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.ambientLight(70); g.directionalLight(255, 240, 220, -0.5, -1, -0.6); g.fill('#ff7a4d'); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 800, 560); g.push(); g.translate(x - 400, y - 280, -((i * 37) % 300)); g.rotateY(t + i); g.box(16); g.pop(); } }],
-  'Metal spheres with shadows': ['3d', 25, (g, n, t) => { g.background('#12131c'); g.noStroke(); g.environment('studio', { background: false }); g.toneMapping('aces'); g.directionalLight(255, 240, 220, -0.5, -1, -0.6); g.shadows(); g.push(); g.translate(0, -290, 0); g.rotateX(-P / 2); g.fill(120); g.plane(1600, 1600); g.pop(); g.fill('#ffd27a'); g.material({ metalness: 1, roughness: 0.25 }); for (let i = 0; i < n; i++) { const [x, y] = spot(i, n, 760, 520); g.push(); g.translate(x - 380, y - 260 + Math.sin(t + i) * 6, -((i * 37) % 300)); g.sphere(18, 32); g.pop(); } }]
+  'Metal spheres with shadows': ['3d', 25, (g, n, t) => spheres(g, n, t, {})]
 };
+// The same 200 spheres with one thing removed at a time: shows what the GPU spends its time on.
+const DETAIL = { 'Complete': {}, 'Without shadows': { shadow: false }, 'Without environment': { env: false }, 'Without antialiasing': { antialias: false } };
 const LIMIT = 1000 / 30;
-async function speed(name, backend) {
-  const [mode, start, draw] = SPEED[name];
+async function speed(name, backend, only) {
+  const [mode, start, draw] = only ? ['3d', 200, (g, n, t) => spheres(g, n, t, only)] : SPEED[name];
   let n = start, t = 0, g; const seen = [];
   await new Promise((ok) => {
-    g = Grafika.sketch({ setup() { this.createCanvas(800, 600, mode); this.noLoop(); }, draw() { draw(this, n, t += 0.02); ok(); } }, { backend, pixelDensity: 1, parent: '#stage' }); setTimeout(ok, 8000);
+    g = Grafika.sketch({ setup() { this.createCanvas(800, 600, mode); this.noLoop(); }, draw() { draw(this, n, t += 0.02); ok(); } }, { backend, pixelDensity: 1, parent: '#stage', antialias: !(only && only.antialias === false) }); setTimeout(ok, 8000);
   });
   try {
     const bk = () => g._backend, one = new Uint8Array(4);
@@ -100,9 +109,10 @@ async function speed(name, backend) {
     g.redraw(); await finish();
     for (;;) {
       g.redraw(); await finish(); // warm up buffers of the new size
-      let ms = Infinity; const t0 = performance.now();
-      for (let k = 0; k < 6 && (k < 2 || performance.now() - t0 < 700); k++) { const a = performance.now(); g.redraw(); await finish(); ms = Math.min(ms, performance.now() - a); }
-      seen.push([n, +ms.toFixed(1)]); await sleep(0);
+      let ms = Infinity, cpu = Infinity; const t0 = performance.now();
+      for (let k = 0; k < 6 && (k < 2 || performance.now() - t0 < 700); k++) { const a = performance.now(); g.redraw(); cpu = Math.min(cpu, performance.now() - a); await finish(); ms = Math.min(ms, performance.now() - a); }
+      seen.push([n, +ms.toFixed(1), +cpu.toFixed(1)]); await sleep(0);
+      if (only) return { ms: seen[0][1], cpu: seen[0][2] };
       if (ms > LIMIT || n >= start * 2048) break;
       n = Math.round(n * (ms < 6 ? 4 : 2));
     }
@@ -125,10 +135,10 @@ async function device() {
 const cell = (row, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; row.append(td); return td; };
 async function main() {
   $('run').disabled = true; $('bar').hidden = false; $('done').hidden = true;
-  for (const t of ['checks', 'speed']) { $(t).tBodies[0].textContent = ''; $(t).hidden = false; }
-  const result = { version: Grafika.version, date: new Date().toISOString(), device: await device(), checks: {}, speed: {} };
+  for (const t of ['checks', 'speed', 'detail']) { $(t).tBodies[0].textContent = ''; $(t).hidden = false; }
+  const result = { version: Grafika.version, date: new Date().toISOString(), device: await device(), checks: {}, speed: {}, detail: {} };
   const backends = [...(result.device.webgl ? ['webgl'] : []), ...(result.device.webgpu ? ['webgpu'] : [])], label = { webgl: 'WebGL2', webgpu: 'WebGPU' };
-  const total = (Object.keys(CHECKS).length + Object.keys(SPEED).length * 6) * Math.max(1, backends.length); let at = 0;
+  const total = (Object.keys(CHECKS).length + Object.keys(SPEED).length * 6 + Object.keys(DETAIL).length * 2) * Math.max(1, backends.length); let at = 0;
   const step = async (text, k) => { $('now').textContent = text; $('bar').value = at / total; at += k; await sleep(30); };
   for (const name of Object.keys(CHECKS)) {
     const row = $('checks').tBodies[0].insertRow(), o = result.checks[name] = {}; cell(row, name);
@@ -137,6 +147,10 @@ async function main() {
   for (const name of Object.keys(SPEED)) {
     const row = $('speed').tBodies[0].insertRow(), o = result.speed[name] = {}; cell(row, name);
     for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available', 'n'); if (!backends.includes(b)) continue; await step('Measuring ' + name.toLowerCase() + ', ' + label[b], 6); const r = o[b] = await speed(name, b); td.textContent = r.error ? r.error : (r.more ? 'over ' : '') + r.at30fps.toLocaleString('en'); if (r.error) td.className = 'n bad'; await sleep(150); }
+  }
+  for (const name of Object.keys(DETAIL)) {
+    const row = $('detail').tBodies[0].insertRow(), o = result.detail[name] = {}; cell(row, name);
+    for (const b of ['webgl', 'webgpu']) { const td = cell(row, backends.includes(b) ? '...' : 'not available', 'n'); if (!backends.includes(b)) continue; await step('Measuring details, ' + label[b], 2); const r = o[b] = await speed(name, b, DETAIL[name]); td.textContent = r.error || r.ms.toFixed(1); if (r.error) td.className = 'n bad'; await sleep(150); }
   }
   $('bar').value = 1; $('now').textContent = 'Done. Copy the result and paste it into an issue or a chat.'; $('out').value = JSON.stringify(result); $('done').hidden = false; $('run').disabled = false; $('run').textContent = 'Run again'; $('run').className = 'quiet';
   window.benchmarkResult = result;

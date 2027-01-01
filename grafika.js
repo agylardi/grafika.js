@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.1
+ * grafika.js v1.0.0-rc.2
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -1468,7 +1468,7 @@ float pcf(sampler2DArrayShadow m, vec4 h, float layer, float texel) {
   q.z = clamp(q.z, 0.0, 1.0);
   float sum = 0.0;
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
-    sum += texture(m, vec4(q.xy + vec2(x, y) * texel * uSoft, layer, q.z));
+    sum += textureGrad(m, vec4(q.xy + vec2(x, y) * texel * uSoft, layer, q.z), vec2(0.0), vec2(0.0)); // explicit level: implicit derivatives keep Direct3D from skipping unused branches
   return 1.0 - uShadow * (1.0 - sum / 25.0);
 }
 // Normal offset proportional to filter width and light slope: no shadow acne.
@@ -3158,6 +3158,13 @@ fn fs(inp : VSOut) -> @location(0) vec4f {
  * Output: col (stride 6), tex (stride 8: x, y, u, v, r, g, b, a),
  *   draws [{ k: 0|1, first, count, bm, el? }]. Consecutive runs of one kind merge into one draw call.
  */
+// cos, sin of n steps around the circle; n is at most 1024 (see _arcSteps)
+const _circles = new Map();
+function _unitCircle(n) {
+  let u = _circles.get(n);
+  if (!u) { u = new Float64Array(n * 2); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; u[i * 2] = Math.cos(a); u[i * 2 + 1] = Math.sin(a); } _circles.set(n, u); }
+  return u;
+}
 function pack2DSegments(segments) {
   let nCol = 0, nTex = 0, cl = null;
   const draws = [], masks = new Map();
@@ -5173,22 +5180,24 @@ class Grafika {
     if (h === undefined) h = w;
     const rx = w / 2, ry = h / 2;
     const n = Math.max(8, this._arcSteps(Math.max(Math.abs(rx), Math.abs(ry)), Math.PI * 2));
-    const local = [];
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2;
-      local.push([x + Math.cos(a) * rx, y + Math.sin(a) * ry]);
-    }
-    if (this._doFill) {
-      const seg = this._seg(this._fillG), c = this._fill, ctr = this._tx(x, y);
-      let prev = this._tx(local[0][0], local[0][1]);
-      for (let i = 1; i <= n; i++) {
-        const p = this._tx(local[i % n][0], local[i % n][1]);
-        this._pushTri(seg, ctr[0], ctr[1], prev[0], prev[1], p[0], p[1], c);
-        prev = p;
+    const u = _unitCircle(n);
+    if (this._doFill) { // hot path: no temporary arrays
+      const seg = this._seg(this._fillG), c = this._fill, m = this._m2;
+      const ax = m[0] * rx, bx = m[2] * ry, cx = m[0] * x + m[2] * y + m[4], ay = m[1] * rx, by = m[3] * ry, cy = m[1] * x + m[3] * y + m[5];
+      const x0 = cx + ax, y0 = cy + ay;
+      let px = cx + ax * u[2] + bx * u[3], py = cy + ay * u[2] + by * u[3];
+      for (let i = 4; i < n * 2; i += 2) {
+        const qx = cx + ax * u[i] + bx * u[i + 1], qy = cy + ay * u[i] + by * u[i + 1];
+        this._pushTri(seg, x0, y0, px, py, qx, qy, c);
+        px = qx; py = qy;
       }
     }
     if (this._svg) this._vec(this._ell(x, y, rx, ry));
-    this._strokePath(local, true);
+    if (this._doStroke) {
+      const local = [];
+      for (let i = 0; i < n * 2; i += 2) local.push([x + u[i] * rx, y + u[i + 1] * ry]);
+      this._strokePath(local, true);
+    }
     return this;
   }
   circle(x, y, d) { return this.ellipse(x, y, d, d); }
@@ -7406,7 +7415,7 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.1';
+Grafika.version = '1.0.0-rc.2';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
 Grafika._withDpi = _withDpi;               // internal, used by the CLI

@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org). From 1.0 on, a sketch written for 1.x keeps giving the same picture in every later 1.x release.
 
+## 1.0.0-rc.2
+
+Based on the first benchmark of a real GPU (AMD Radeon R7, Chrome on Windows), where all 24 picture checks were correct.
+
+- Filled circles and ellipses use about half the CPU time.
+- WebGL2 shadow maps are read with an explicit level. This is expected to help on Windows, where Direct3D may otherwise compute the shadows of lights that do not exist.
+- Fixed the HDR demo on a web server: it looked for its panorama in the wrong folder. A new test opens the demo page over HTTP.
+- `benchmark.html` separates CPU from GPU time and shows what 3D scenes spend their time on.
+
 ## 1.0.0-rc.1
 
 No new drawing features: this release makes the library ready to depend on.

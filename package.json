@@ -1,6 +1,6 @@
 {
   "name": "grafika.js",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "description": "Creative coding for 2D and 3D on WebGL2 and WebGPU: as easy as p5.js, in one file, made for people and AI agents.",
   "keywords": ["creative-coding", "generative-art", "webgl", "webgl2", "webgpu", "3d", "canvas", "p5js", "svg", "hdr"],
   "license": "MIT",
@@ -28,6 +28,8 @@
   "scripts": {
     "test": "node test/test.mjs && node test/docs.mjs && node test/demo.mjs && node scripts/build.mjs && node test/package.mjs",
     "test:visual": "node test/visual.mjs",
+    "test:fuzz": "node test/fuzz.mjs",
+    "release:check": "node scripts/release-check.mjs",
     "types": "node grafika-agent.mjs types > grafika.d.ts",
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/build.mjs"

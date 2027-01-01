@@ -2,12 +2,28 @@
 
 This project follows [semantic versioning](https://semver.org). From 1.0 on, a sketch written for 1.x keeps giving the same picture in every later 1.x release.
 
+All versions are written by Claude, Anthropic's AI, directed by Agyl Ardi Rahmadi. *Model* names the one that wrote a version. Up to 0.11.0 the exact model was not recorded per version; those were written with Claude Opus 5.5 or newer.
+
+## 1.0.0-rc.4 (2027-01-02)
+
+*Model: Claude Opus 5.6*
+
+- A fixed release procedure: [RELEASING.md](RELEASING.md), `npm run release:check`, and a workflow that creates the GitHub release.
+- `test/fuzz.mjs`: wrong arguments for every method and damaged files for every parser, also in CI.
+- Fixed: a GLB file with broken JSON stopped with a raw `SyntaxError`. It is now an `E_MESH` error with a hint.
+
+**Security.** Reviewed: the changes since rc.3, which are GLB error handling, the fuzz test, and the release workflow. No vulnerability found. The workflow may only write releases, and the tag name is never pasted into a script.
+
 ## 1.0.0-rc.3
 
-- WebGL2 3D shaders no longer use `flat` varyings. On Windows, Direct3D emulates them with a geometry shader for every triangle, which made detailed meshes slow.
+*Model: Claude Opus 5.6*
+
+- WebGL2 3D shaders no longer use `flat` varyings. On Windows, Direct3D emulates them with a geometry shader for every triangle, which made detailed meshes slow. Measured on a Radeon R7: 620 metal spheres with shadows at 30 fps instead of 210, the same as WebGPU.
 - Visual tests no longer depend on how a processor antialiases edges, and catch smaller mistakes.
 
 ## 1.0.0-rc.2
+
+*Model: Claude Opus 5.6*
 
 Based on the first benchmark of a real GPU (AMD Radeon R7, Chrome on Windows), where all 24 picture checks were correct.
 
@@ -17,6 +33,8 @@ Based on the first benchmark of a real GPU (AMD Radeon R7, Chrome on Windows), w
 - `benchmark.html` separates CPU from GPU time and shows what 3D scenes spend their time on.
 
 ## 1.0.0-rc.1
+
+*Model: Claude Opus 5.6*
 
 No new drawing features: this release makes the library ready to depend on.
 
@@ -37,6 +55,8 @@ No new drawing features: this release makes the library ready to depend on.
 - Overwriting `this.width` or `this.height` in a sketch silently broke the drawing. It is now reported as `E_SHADOWED`.
 
 ## 0.12.0
+
+*Model: Claude Opus 5.6*
 
 HDR panoramas: `loadHDR()` for `.hdr` and `.exr`, `Grafika.parseHDR()`, and GGX-filtered reflections. Fixed a thin line at the poles of every environment.
 

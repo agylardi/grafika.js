@@ -20,6 +20,15 @@ jobs:
       - run: npm test
       - name: Types are up to date
         run: npm run types && git diff --exit-code grafika.d.ts
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run test:fuzz   # a new seed every time; the log prints it
+      - run: npm audit --audit-level=high
   visual:
     runs-on: ubuntu-latest
     steps:

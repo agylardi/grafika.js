@@ -98,4 +98,4 @@ Sketches run as untrusted code: `check` without environment, network, Node modul
 
 ## Changing the library
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). In short: every public method needs a line in `API_TABLE` (`grafika.js`), 3D shaders exist in GLSL and WGSL and both must change, and `npm test` must pass.
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: every public method needs a line in `API_TABLE` (`grafika.js`), 3D shaders exist in GLSL and WGSL and both must change, and `npm test` must pass. To prepare a release, follow [RELEASING.md](RELEASING.md) step by step; publishing, tagging, and pushing are the maintainer's decision.

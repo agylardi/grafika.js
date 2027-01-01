@@ -1,5 +1,5 @@
 /*!
- * grafika.js v1.0.0-rc.3
+ * grafika.js v1.0.0-rc.4
  * Creative coding library for 2D and 3D on WebGL2 and WebGPU.
  * An API as easy as p5.js on an architecture as fast as three.js.
  *
@@ -734,6 +734,10 @@ class Rig {
 }
 
 async function _loadGLTF(buf, url, size) {
+  try { return await _readGLTF(buf, url, size); }
+  catch (e) { if (e instanceof GrafikaError) throw e; throw new GrafikaError('E_MESH', 'glTF: the file is broken: ' + String(e.message).slice(0, 120), 'Export the model again as uncompressed GLB.'); }
+}
+async function _readGLTF(buf, url, size) {
   const bad = (m, h) => { throw new GrafikaError('E_MESH', 'glTF: ' + m, h || 'Export the model again as uncompressed GLB.'); };
   let json, bin = null;
   const dv = new DataView(buf);
@@ -7415,9 +7419,10 @@ Grafika.Mesh = Mesh;
 Grafika.parseHDR = async (buf) => { let o = null; await _readHDR(ArrayBuffer.isView(buf) ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf, (width, height) => { o = { width, height, data: new Float32Array(width * height * 3) }; return (y, r) => o.data.set(r, y * width * 3); }); return o; };
 Grafika.parseOBJ = _parseOBJ; // OBJ text -> data for createMesh()
 
-Grafika.version = '1.0.0-rc.3';
+Grafika.version = '1.0.0-rc.4';
 Grafika._pack2DSegments = pack2DSegments; // internal, for tests
 Grafika._GPUBackend = GPUBackend;         // internal, for tests
+Grafika._parsers = { gltf: _loadGLTF, font: async (b) => new Outline(await _unwoff(b)) }; // internal, for test/fuzz.mjs
 Grafika._withDpi = _withDpi;               // internal, used by the CLI
 Grafika.Mat4 = M4;
 Grafika.color = (...a) => parseColorArgs(a).map(v => Math.round(v * 255));

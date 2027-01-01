@@ -64,8 +64,25 @@ npx grafika-agent batch sketch.js --seeds 1..8 --vary palette=sunset,sea
 | [AGENTS.md](AGENTS.md) | Workflow, pitfalls, and diagnostic codes for AI agents |
 | [Examples](examples) | Nine complete sketches |
 | [Roadmap](docs/ROADMAP.md) | What comes next, up to 3.0 |
-| [Changelog](CHANGELOG.md) | What changed |
+| [Changelog](CHANGELOG.md) | What changed, and which AI model wrote it |
+| [Releasing](RELEASING.md) | The fixed procedure for every release |
 | [Contributing](CONTRIBUTING.md) | How to work on the library |
+
+## How this library is made and tested
+
+grafika.js is **entirely vibe-coded**. Agyl Ardi Rahmadi directs the project, decides what to build, and tries it on real devices; all of the code, tests, and documentation are written by Claude, Anthropic's AI, with models from Claude Opus 5.5 on. The [changelog](CHANGELOG.md) names the model per version.
+
+Every release has to pass the same [release procedure](RELEASING.md):
+
+| Test | What it checks |
+|---|---|
+| Unit and command line tests | More than 270 checks of the API, error messages, file formats, and the isolation of untrusted sketches |
+| Pixel tests, WebGL2 and WebGPU | 2D against the browser's own Canvas2D, 3D against calculated values, and both backends against each other |
+| Fuzzing | Wrong arguments for every method, and damaged images, models, fonts, and shaders |
+| Documentation, demos, and package | Every example in the guide runs, the demo page opens over HTTP, and the npm package installs in an empty project |
+| Security review | The changes since the last release, against a written checklist |
+
+These tests were written by the same AI that wrote the code, and there has been **no independent security audit**. Security has been considered throughout (see [SECURITY.md](SECURITY.md)), but no amount of testing proves that bugs or vulnerabilities are absent. As the [MIT license](LICENSE) says, the software comes as is, without warranty of any kind: **you use it at your own risk**.
 
 ## Browser support
 
